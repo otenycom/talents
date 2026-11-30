@@ -353,6 +353,24 @@
       "cost": "free"
     },
     {
+      "name": "enable_apex_redirect",
+      "requestable_name": "enable_apex_redirect",
+      "request_via": "tools.required",
+      "kind": "sites",
+      "group": "Host a website",
+      "status": "live",
+      "cost": "free"
+    },
+    {
+      "name": "disable_apex_redirect",
+      "requestable_name": "disable_apex_redirect",
+      "request_via": "tools.required",
+      "kind": "sites",
+      "group": "Host a website",
+      "status": "live",
+      "cost": "free"
+    },
+    {
       "name": "register_service",
       "requestable_name": "register_service",
       "request_via": "tools.required",

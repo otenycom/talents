@@ -84,6 +84,8 @@ dev bot if you're curious. The authoring-side browser discipline lives in
 | `attach_site_domains` | `tools.required` | oteny-sites | live | Included | 🔗 Points your own domain at a hosted website (CNAME to customers.oteny.bot; SSL automatic). |
 | `detach_site_domain` | `tools.required` | oteny-sites | live | Included | 🔓 Removes a custom domain from a hosted website. |
 | `list_site_domains` | `tools.required` | oteny-sites | live | Included | 📎 Lists custom domains on your hosted websites and their DNS status. |
+| `enable_apex_redirect` | `tools.required` | oteny-sites | live | Included | ↪️ Redirects your bare domain (example.com) over HTTPS to www or your site address using static A and AAAA records. |
+| `disable_apex_redirect` | `tools.required` | oteny-sites | live | Included | 🛑 Removes an apex HTTPS redirect from a hosted website and deletes its edge certificate. |
 
 ## Local services
 

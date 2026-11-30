@@ -144,6 +144,21 @@ browser-driving discipline (selector maps, batching, fail-closed), read
     "query": {
       "type": "string",
       "description": "What to look up on X — a handle (e.g. @NousResearch), a topic, or a question."
+    },
+    "handles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Optional list of X handles (without @, max 10) to scope the search to specific accounts."
+    },
+    "from_date": {
+      "type": "string",
+      "description": "Optional start date filter in YYYY-MM-DD format."
+    },
+    "to_date": {
+      "type": "string",
+      "description": "Optional end date filter in YYYY-MM-DD format."
     }
   },
   "required": [
@@ -201,9 +216,9 @@ browser-driving discipline (selector maps, batching, fail-closed), read
 }
 ```
 
-**Result** — {transcript, title?} — the FULL raw transcript ('(transcript empty)' when the video has none usable).
+**Result** — {transcript, title?} — the FULL raw transcript.
 
-**Errors / edges** — {error:'no transcript found for that video'} · a provider failure surfaces as {error:'tool call failed'}. Plus the shared platform set.
+**Errors / edges** — {error:'no transcript found for that video'} · a provider error or empty scrape returns {error:'youtube_transcript_unavailable', message} at zero charge and points to video_analyze. Plus the shared platform set.
 
 **Example**
 
@@ -1453,7 +1468,7 @@ Your bot also carries the delivered `oteny-web-operator` skill (visible on the b
 
 *first-party tool · request via `tools.required` · status **live** · cost Included*
 
-> Attach a customer's own domain (vanity hostname) to an already-hosted site. Pass `site_slug` plus `domain` (example.com expands to example.com + www) or an explicit `hostnames` list. Returns CNAME instructions — the customer must point DNS at customers.oteny.bot (NEVER at <slug>.oteny.bot — that causes Cloudflare Error 1014). Preferred: Cloudflare DNS (free OK) with apex CNAME flattening. AWS Route53: use www on SaaS + apex redirect to www. SSL is automatic once DNS validates. Use list_site_domains to poll status.
+> Attach a customer's own domain (vanity hostname) to an already-hosted site. Pass `site_slug` plus `domain` (example.com expands to example.com + www) or an explicit `hostnames` list. Returns CNAME instructions — the customer must point DNS at customers.oteny.bot (NEVER at <slug>.oteny.bot — that causes Cloudflare Error 1014). Preferred when the customer's DNS supports apex CNAME flattening (e.g. Cloudflare): attach apex + www. Whenever the customer's DNS forbids CNAME at the root (@) — e.g. Route 53, GoDaddy, Namecheap, TransIP — attach only `www.example.com` here and call `enable_apex_redirect` for our included HTTPS apex redirect (A + AAAA records, no extra cost). SSL is automatic once DNS validates. Use list_site_domains to poll status.
 
 **Parameters**
 
@@ -1517,7 +1532,7 @@ Your bot also carries the delivered `oteny-web-operator` skill (visible on the b
 }
 ```
 
-**Authoring notes** — domain=example.com expands to apex + www. Preferred DNS: Cloudflare (free OK) with apex CNAME flattening. AWS Route53: attach www + apex Alias→S3/CloudFront 301→www. SSL is automatic once DNS validates — poll with list_site_domains.
+**Authoring notes** — domain=example.com expands to apex + www. Preferred DNS when supported: apex CNAME flattening (e.g. Cloudflare). When DNS forbids CNAME at @ (e.g. Route 53, GoDaddy, Namecheap, TransIP): attach www here and call enable_apex_redirect for our included A + AAAA HTTPS redirect. SSL is automatic once DNS validates — poll with list_site_domains.
 
 ### `detach_site_domain` — Remove a custom domain
 
@@ -1614,6 +1629,139 @@ Your bot also carries the delivered `oteny-web-operator` skill (visible on the b
       "cname_target": "customers.oteny.bot"
     }
   ]
+}
+```
+
+### `enable_apex_redirect` — Enable apex HTTPS redirect
+
+*first-party tool · request via `tools.required` · status **live** · cost Included*
+
+> Enable Oteny's included HTTPS redirect for a bare apex domain (e.g. https://example.com -> https://www.example.com or https://<slug>.oteny.bot). Included at no extra cost. Use this whenever the customer's DNS provider cannot CNAME-flatten the root (@) — e.g. Route 53, GoDaddy, Namecheap, TransIP, Strato — or when redirecting a bare domain straight to `<slug>.oteny.bot`. Defaults to `www.<domain>` when `www.<domain>` is attached on the site, otherwise `<slug>.oteny.bot`. Returns static A and AAAA records (no validation CNAME). Third-party redirect targets are not allowed. Poll `list_site_domains` for status.
+
+**Parameters**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "domain": {
+      "type": "string",
+      "description": "The bare apex domain to redirect (e.g. example.com)."
+    },
+    "site_slug": {
+      "type": "string",
+      "description": "Hosted site slug (optional if the bot only hosts one site)."
+    },
+    "target_host": {
+      "type": "string",
+      "description": "Optional target hostname owned by this site (e.g. www.example.com or <slug>.oteny.bot). Defaults to www.<domain> when attached, else <slug>.oteny.bot."
+    }
+  },
+  "required": [
+    "domain"
+  ]
+}
+```
+
+**Result** — {ok, site_slug, hostname, redirect_target_host, domain, dns[]} — returns static A and AAAA records for the domain apex (@), with no validation CNAME. Included at €0 extra.
+
+**Errors / edges** — missing domain · no active site · ambiguous_site · bad_hostname · reserved_hostname · not_apex_domain · invalid_target_host (third-party targets refused) · hostname_taken · too_many_hostnames.
+
+**Example**
+
+```json
+{
+  "site_slug": "my-shop",
+  "domain": "example.com"
+}
+```
+
+→
+
+```json
+{
+  "ok": true,
+  "site_slug": "my-shop",
+  "hostname": "example.com",
+  "redirect_target_host": "www.example.com",
+  "dns": [
+    {
+      "type": "A",
+      "name": "@",
+      "hostname": "example.com",
+      "value": "15.197.211.217"
+    },
+    {
+      "type": "A",
+      "name": "@",
+      "hostname": "example.com",
+      "value": "76.223.65.243"
+    },
+    {
+      "type": "AAAA",
+      "name": "@",
+      "hostname": "example.com",
+      "value": "2600:9000:a61e:f543:c12a:94f9:ffcc:ce20"
+    },
+    {
+      "type": "AAAA",
+      "name": "@",
+      "hostname": "example.com",
+      "value": "2600:9000:a716:ca03:528d:f2a7:2864:7f8a"
+    }
+  ]
+}
+```
+
+**Authoring notes** — Defaults to www.<domain> when attached on this site, otherwise <slug>.oteny.bot. Third-party redirect targets are never allowed. Poll list_site_domains until status is active.
+
+### `disable_apex_redirect` — Disable apex HTTPS redirect
+
+*first-party tool · request via `tools.required` · status **live** · cost Included*
+
+> Disable an included apex HTTPS redirect on one of your hosted sites. Removes the domain from the redirect edge and deletes its certificate. Owner-scoped and idempotent.
+
+**Parameters**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "hostname": {
+      "type": "string",
+      "description": "The bare apex domain to stop redirecting (e.g. example.com)."
+    },
+    "site_slug": {
+      "type": "string",
+      "description": "Optional site slug filter."
+    }
+  },
+  "required": [
+    "hostname"
+  ]
+}
+```
+
+**Result** — {ok, hostname, status} — removes the apex redirect from the edge and deletes its certificate.
+
+**Errors / edges** — Only the shared platform-error set. Owner-scoped and idempotent.
+
+**Example**
+
+```json
+{
+  "hostname": "example.com",
+  "site_slug": "my-shop"
+}
+```
+
+→
+
+```json
+{
+  "ok": true,
+  "hostname": "example.com",
+  "status": "detaching"
 }
 ```
 
@@ -2028,7 +2176,7 @@ Your bot also carries the delivered `oteny-web-operator` skill (visible on the b
 
 *first-party tool · request via `tools.required` · status **live** · cost Included*
 
-> Create a secure, single-use link the user opens to hand you an API key or token for another service (use when they want to connect an account, e.g. 'connect my OpenWeather key'). Never ask for the key in chat. Pass a human-readable `label` (the provider/account name shown on the form) and the UPPER_SNAKE_CASE `env_var` the key should be delivered as, then send the user the returned link. After they submit, call `credential_status` for that env_var — it picks the value up and reports `process_ready`, usually in the same turn they tell you they are done. Do not mint a second link for the same secret. If this refuses with `already_delivered` or `already_connected`, a working credential is already stored: ASK THE OWNER whether to replace it, and when they agree call this tool AGAIN with `rotate: true` — the refusal carries that exact argument in `retry_with`. Calling again without it repeats the same refusal.
+> Create a secure, single-use link the user opens to hand you an API key or token for another service (use when they want to connect an account, e.g. 'connect my OpenWeather key'). Never ask for the key in chat. Pass a human-readable `label` (including the service and account/scope shown on the form, e.g. 'GitHub token (acme/docs)') and the MOST SPECIFIC UPPER_SNAKE_CASE `env_var` possible in `<SERVICE>_<ACCOUNT_OR_SCOPE>_<KIND>` form (e.g. `GITHUB_ACME_TOKEN`, `GITHUB_ACME_DOCS_TOKEN`, `STRIPE_ACME_LIVE_KEY`, `ODOO_SALES_PASSWORD`) — never a bare provider or generic name like `GITHUB`, `TOKEN`, or `API_KEY`, and avoid taking a global slot like `GITHUB_TOKEN` for one account (when a CLI reads a fixed var like `GH_TOKEN`, pass `GH_TOKEN="$GITHUB_ACME_TOKEN" gh ...` inline per command; use an unscoped canonical name only when a delivered Talent explicitly mandates that exact name). Send the user the returned link. After they submit, call `credential_status` for that env_var — it picks the value up and reports `process_ready`, usually in the same turn they tell you they are done. Do not mint a second link for the same secret. If this refuses with `already_delivered` or `already_connected`, a working credential is already stored: ASK THE OWNER whether to replace it, and when they agree call this tool AGAIN with `rotate: true` — the refusal carries that exact argument in `retry_with`. Calling again without it repeats the same refusal.
 
 **Parameters**
 
@@ -2038,11 +2186,11 @@ Your bot also carries the delivered `oteny-web-operator` skill (visible on the b
   "properties": {
     "label": {
       "type": "string",
-      "description": "Provider/account name shown on the connect form, e.g. 'OpenWeather'."
+      "description": "Specific service and account/scope shown on the connect form, e.g. 'GitHub token (acme/docs)' or 'OpenWeather (personal)' — never just 'GitHub'."
     },
     "env_var": {
       "type": "string",
-      "description": "UPPER_SNAKE_CASE env var to deliver the key as, e.g. OPENWEATHER_API_KEY."
+      "description": "Most specific UPPER_SNAKE_CASE env var possible: `<SERVICE>_<ACCOUNT_OR_SCOPE>_<KIND>`, e.g. `GITHUB_ACME_TOKEN`, `GITHUB_ACME_DOCS_TOKEN`, or `STRIPE_ACME_LIVE_KEY`. Never a bare word like `GITHUB` or generic `API_KEY`; bind fixed CLI vars inline (`GH_TOKEN=\"$GITHUB_ACME_TOKEN\"`) unless a Talent requires an exact name."
     },
     "rotate": {
       "type": "boolean",
