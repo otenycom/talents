@@ -2029,7 +2029,11 @@ agent_max_turns: 200      # this bot's one job is a ~200-call portal filing — 
 
 The platform renders it into the box's runtime budget **at commission**, the same way it honors
 `model_tier` — so **every** bot built from your Talent gets the right budget, a self-serve **dev**
-bot included, with **no per-tenant operator override**. Size it to your job's real worst case (count
+bot included, with **no per-tenant operator override**. Only non-baked Discuss business bots
+(`routing.channel == "discuss"`) and explicitly tool-restricted Talents (`restrictions.tool_use: true`)
+may set `agent_max_turns`; `delivery: baked` catalog bundles are blocked by both the control plane
+and the upgrade-safety lint (`_baked_profile_findings` in `lint_upgrade_safe.py`) so a baked Talent
+can never cap personal assistants across the fleet. Size it to your job's real worst case (count
 the tool calls in a full run and add headroom); omit it and you keep the safe default. This is the
 *platform provisioning* knob — separate from any per-transition budget your **workflow** may also
 declare on the owner-Odoo side (that governs the dispatch spec; this governs the container). Verify
