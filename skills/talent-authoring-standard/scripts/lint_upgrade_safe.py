@@ -1364,6 +1364,24 @@ def _connection_findings(bundle: Path) -> list[str]:
     return out
 
 
+def _baked_profile_findings(bundle: Path) -> list[str]:
+    """A ``delivery: baked`` bundle ships onto every personal bot in the fleet, so it
+    must not declare box-wide ``agent_max_turns`` (which would cap or override every
+    personal assistant's turn budget)."""
+    data = _profile_data(bundle)
+    if not data:
+        return []
+    if str(data.get("delivery") or "").strip().lower() != "baked":
+        return []
+    if data.get("agent_max_turns") is not None:
+        return [
+            "agent-profile.yaml: `agent_max_turns` on a `delivery: baked` bundle — "
+            "a baked bundle ships to EVERY box, so it must not override the fleet's "
+            "turn budget; drop `agent_max_turns` or ship as `delivery: purchased`"
+        ]
+    return []
+
+
 def _chat_secret_solicit_findings(bundle: Path) -> list[str]:
     """Talent markdown must not tell the bot to collect a secret in chat."""
     out: list[str] = []
@@ -1431,6 +1449,7 @@ def lint_bundle(bundle: Path) -> list[str]:
     # default skill that declares `connections:` sets the map for the whole bot (the
     # first-declaring-bundle rule), so a silent skip there is the most expensive one.
     findings += _connection_findings(bundle)
+    findings += _baked_profile_findings(bundle)
 
     # (17) selector-manifest ↔ human-doc twin equality — self-gates on a manifest with a
     # declared doc_twin, so it runs on any bundle (a shared browser bundle may ship one).

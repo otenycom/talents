@@ -703,6 +703,14 @@ def test_required_on_a_purchased_bundle_is_clean(tmp_path):
     assert _conn_findings(b) == []
 
 
+def test_agent_max_turns_on_a_baked_bundle_is_a_finding(tmp_path):
+    """A baked bundle ships to EVERY box, so declaring agent_max_turns caps the whole fleet."""
+    b = _talent(tmp_path, profile_extra="delivery: baked\nagent_max_turns: 24\n")
+    assert any("agent_max_turns" in f and "delivery: baked" in f for f in lint.lint_bundle(b))
+    # Shipped crm-bot must have no baked-profile findings.
+    assert lint._baked_profile_findings(CATALOG / "crm-bot") == []
+
+
 def test_chat_secret_solicit_is_a_finding(tmp_path):
     b = _talent(tmp_path)
     (b / "references").mkdir()

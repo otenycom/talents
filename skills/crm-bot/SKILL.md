@@ -1,7 +1,7 @@
 ---
 name: crm-bot
 description: "Capture leads and run CRM in your Odoo"
-version: 1.0.16
+version: 1.0.17
 author: Oteny
 license: Apache-2.0
 metadata:

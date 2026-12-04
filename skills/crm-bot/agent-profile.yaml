@@ -12,7 +12,7 @@ long_md: |
   The files are already on the box. The first run installs Odoo Community
   and the CRM module when you ask, then puts the site online. On a box
   that already has Odoo it only adds the CRM module.
-version: 1.0.16
+version: 1.0.17
 
 skills:
   - crm-bot
@@ -23,7 +23,6 @@ toolset_contribution: [terminal, execute_code, cron, send_message]
 delivery: baked
 price: free
 expected_cost_otc: 6.0
-agent_max_turns: 24
 
 tools:
   required: [register_service, unregister_service, list_services, host_website, unhost_website, list_hosted_websites, connect_account, credential_status]
