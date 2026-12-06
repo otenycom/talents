@@ -703,12 +703,36 @@ def test_required_on_a_purchased_bundle_is_clean(tmp_path):
     assert _conn_findings(b) == []
 
 
-def test_agent_max_turns_on_a_baked_bundle_is_a_finding(tmp_path):
-    """A baked bundle ships to EVERY box, so declaring agent_max_turns caps the whole fleet."""
-    b = _talent(tmp_path, profile_extra="delivery: baked\nagent_max_turns: 24\n")
-    assert any("agent_max_turns" in f and "delivery: baked" in f for f in lint.lint_bundle(b))
-    # Shipped crm-bot must have no baked-profile findings.
-    assert lint._baked_profile_findings(CATALOG / "crm-bot") == []
+def test_agent_max_turns_on_an_unscoped_talent_is_a_finding(tmp_path):
+    """The platform ignores agent_max_turns on a Talent that is neither Discuss-routed nor
+    tool-restricted (crm-bot's 24 once capped every personal bot), so declaring it there is
+    dead config. The delivery: label plays no part: baked and purchased fail alike."""
+    for label in ("baked", "purchased"):
+        b = _talent(tmp_path / label, profile_extra=f"delivery: {label}\nagent_max_turns: 24\n")
+        found = [f for f in lint.lint_bundle(b) if "agent_max_turns" in f]
+        assert found and "neither Discuss-routed" in found[0], label
+    # No shipped catalog bundle declares an ignored turn budget.
+    for profile in sorted(CATALOG.glob("*/agent-profile.yaml")):
+        assert lint._turn_budget_findings(profile.parent) == [], profile.parent.name
+
+
+def test_agent_max_turns_on_a_baked_scoped_talent_is_clean(tmp_path):
+    """Barney's shape (cuneus-hr-talent): labelled delivery: baked ("included with the
+    bot"), Discuss-routed and tool-restricted, one ~200-call filing job. The label does not
+    put the bundle on every box (an external Talent reaches only its bound tenants), so its
+    budget is legitimate. Rejecting it on the label blocked every delivery to Barney from
+    2026-12-04."""
+    filer = _talent(tmp_path / "filer", profile_extra=(
+        "delivery: baked\nagent_max_turns: 200\n"
+        "restrictions:\n  tool_use: true\n"
+        "routing:\n  channel: discuss\n"))
+    assert lint._turn_budget_findings(filer) == []
+    discuss_only = _talent(tmp_path / "discuss", profile_extra=(
+        "delivery: baked\nagent_max_turns: 120\nrouting:\n  channel: discuss\n"))
+    assert lint._turn_budget_findings(discuss_only) == []
+    restricted_only = _talent(tmp_path / "restricted", profile_extra=(
+        "delivery: baked\nagent_max_turns: 160\nrestrictions:\n  tool_use: true\n"))
+    assert lint._turn_budget_findings(restricted_only) == []
 
 
 def test_chat_secret_solicit_is_a_finding(tmp_path):

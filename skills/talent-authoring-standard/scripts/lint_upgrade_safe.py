@@ -1364,22 +1364,34 @@ def _connection_findings(bundle: Path) -> list[str]:
     return out
 
 
-def _baked_profile_findings(bundle: Path) -> list[str]:
-    """A ``delivery: baked`` bundle ships onto every personal bot in the fleet, so it
-    must not declare box-wide ``agent_max_turns`` (which would cap or override every
-    personal assistant's turn budget)."""
+def _turn_budget_findings(bundle: Path) -> list[str]:
+    """``agent_max_turns`` is honoured only on the Talent that declares itself the box's
+    one job: a Discuss business bot (``routing.channel: discuss``) or an explicitly
+    tool-restricted Talent (``restrictions.tool_use: true``). The platform's render gate
+    (hermeshost ``deploy/skills.py`` ``_can_declare_agent_max_turns``) ignores it on any
+    other bundle, because such a bundle is a passenger and must never move the fleet's
+    turn budget (``crm-bot``'s 24 once capped every personal bot). A declaration the
+    platform ignores is silent dead config, so it is a finding here.
+
+    The ``delivery:`` label plays no part. It says whether the Talent comes with the bot
+    or is sold à la carte; it does not decide which boxes carry the bundle. A ``baked``
+    external Talent such as Barney reaches only the tenants bound to it, and its
+    200-turn filing budget is exactly what the key is for."""
     data = _profile_data(bundle)
-    if not data:
+    if not data or data.get("agent_max_turns") is None:
         return []
-    if str(data.get("delivery") or "").strip().lower() != "baked":
+    routing = data.get("routing")
+    discuss = isinstance(routing, dict) and routing.get("channel") == "discuss"
+    restr = data.get("restrictions")
+    restricted = isinstance(restr, dict) and bool(restr.get("tool_use"))
+    if discuss or restricted:
         return []
-    if data.get("agent_max_turns") is not None:
-        return [
-            "agent-profile.yaml: `agent_max_turns` on a `delivery: baked` bundle — "
-            "a baked bundle ships to EVERY box, so it must not override the fleet's "
-            "turn budget; drop `agent_max_turns` or ship as `delivery: purchased`"
-        ]
-    return []
+    return [
+        "agent-profile.yaml: `agent_max_turns` on a Talent that is neither Discuss-routed "
+        "(`routing.channel: discuss`) nor tool-restricted (`restrictions.tool_use: true`) "
+        "— the platform ignores it there, so the bot keeps the fleet's turn budget; drop "
+        "`agent_max_turns`, or scope the Talent to its one job"
+    ]
 
 
 def _chat_secret_solicit_findings(bundle: Path) -> list[str]:
@@ -1449,7 +1461,7 @@ def lint_bundle(bundle: Path) -> list[str]:
     # default skill that declares `connections:` sets the map for the whole bot (the
     # first-declaring-bundle rule), so a silent skip there is the most expensive one.
     findings += _connection_findings(bundle)
-    findings += _baked_profile_findings(bundle)
+    findings += _turn_budget_findings(bundle)
 
     # (17) selector-manifest ↔ human-doc twin equality — self-gates on a manifest with a
     # declared doc_twin, so it runs on any bundle (a shared browser bundle may ship one).
